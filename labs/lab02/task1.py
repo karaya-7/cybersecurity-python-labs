@@ -43,7 +43,6 @@ class User:
         if not isinstance(value, str):
             raise ValueError(f"Некоректний email: {value!r}")
 
-        # Спрощена перевірка: є @, є крапка після @, немає пробілів
         parts = value.split("@")
         if len(parts) != 2 or "." not in parts[1] or " " in value:
             raise ValueError(f"Некоректний email: {value!r}")
