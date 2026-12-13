@@ -10,12 +10,12 @@ SCHEMA_PATH = BASE_DIR / "schema.sql"
 
 
 def get_connection() -> sqlite3.Connection:
-    """Відкрити з'єднання та увімкнути зовнішні ключі."""
+    """Відкрити з'єднання з перевіркою зовнішніх ключів."""
     DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(DATABASE_PATH)
-    connection.row_factory = sqlite3.Row
     try:
         connection.execute("PRAGMA foreign_keys = ON")
+        connection.row_factory = sqlite3.Row
         return connection
     except sqlite3.Error:
         connection.close()
@@ -35,3 +35,4 @@ def initialize_database() -> None:
 
 if __name__ == "__main__":
     initialize_database()
+    print(f"База ініціалізована: {DATABASE_PATH}")

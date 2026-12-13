@@ -1,99 +1,113 @@
-"""Маршрути /records."""
+"""Маршрути для записів."""
 
 import sqlite3
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, status
 
 from .. import repository
-from ..config import VALUE_MAX, VALUE_MIN
-from ..schemas import RecordCreate, RecordRead, RecordReplace
+from ..config import DEFAULT_LIMIT, MAX_LIMIT
+from ..schemas import BulkRecordsCreate, RecordCreate, RecordRead, Status
 
 router = APIRouter(prefix="/records", tags=["records"])
 
 
-@router.get("", response_model=list[RecordRead], summary="Список записів")
+@router.get("", response_model=list[RecordRead])
 def list_records(
     category_id: int | None = Query(default=None, gt=0),
-    status: str | None = Query(default=None),
-    min_value: float | None = Query(default=None, ge=VALUE_MIN, le=VALUE_MAX),
+    status_filter: Status | None = Query(default=None, alias="status"),  # noqa: B008
+    min_value: float | None = Query(default=None, ge=0, le=100),
     q: str | None = Query(default=None, min_length=1, max_length=120),
-    limit: int = Query(default=20, ge=1, le=100),
+    limit: int = Query(default=DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
     offset: int = Query(default=0, ge=0),
-):
+) -> list[dict]:
     return repository.list_records(
-        category_id, status, min_value, q, limit, offset
+        category_id=category_id,
+        status=status_filter,
+        min_value=min_value,
+        q=q,
+        limit=limit,
+        offset=offset,
     )
 
 
-@router.get("/{record_id}", response_model=RecordRead, summary="Один запис")
-def get_record(record_id: int):
+@router.get("/{record_id}", response_model=RecordRead)
+def get_record(record_id: int) -> dict:
     record = repository.get_record(record_id)
     if record is None:
-        raise HTTPException(status_code=404, detail="Запис не знайдено")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Запис не знайдено",
+        )
     return record
 
 
 @router.post(
-    "", response_model=RecordRead, status_code=201, summary="Створити запис"
+    "", response_model=RecordRead, status_code=status.HTTP_201_CREATED
 )
-def create_record(payload: RecordCreate):
+def create_record(payload: RecordCreate) -> dict:
     if not repository.category_exists(payload.category_id):
-        raise HTTPException(status_code=404, detail="Категорію не знайдено")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Категорію не знайдено",
+        )
     try:
         return repository.create_record(payload.model_dump())
     except sqlite3.IntegrityError as exc:
         raise HTTPException(
-            status_code=409, detail="Запис із таким code вже існує"
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Порушено унікальність або обмеження даних",
         ) from exc
-
-
-@router.put(
-    "/{record_id}", response_model=RecordRead, summary="Повна заміна запису"
-)
-def replace_record(record_id: int, payload: RecordReplace):
-    if not repository.category_exists(payload.category_id):
-        raise HTTPException(status_code=404, detail="Категорію не знайдено")
-    try:
-        record = repository.replace_record(record_id, payload.model_dump())
-    except sqlite3.IntegrityError as exc:
-        raise HTTPException(
-            status_code=409, detail="Запис із таким code вже існує"
-        ) from exc
-    if record is None:
-        raise HTTPException(status_code=404, detail="Запис не знайдено")
-    return record
-
-
-@router.delete("/{record_id}", status_code=204, summary="Видалити запис")
-def delete_record(record_id: int):
-    if not repository.delete_record(record_id):
-        raise HTTPException(status_code=404, detail="Запис не знайдено")
 
 
 @router.post(
     "/bulk",
     response_model=list[RecordRead],
-    status_code=201,
-    summary="Пакетне створення (атомарно)",
+    status_code=status.HTTP_201_CREATED,
 )
-def bulk_create(payload: list[RecordCreate]):
-    if not 1 <= len(payload) <= 100:
-        raise HTTPException(
-            status_code=422, detail="Кількість елементів 1..100"
-        )
-    for item in payload:
+def bulk_create(payload: BulkRecordsCreate) -> list[dict]:
+    for item in payload.items:
         if not repository.category_exists(item.category_id):
             raise HTTPException(
-                status_code=404, detail="Категорію не знайдено"
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Категорію {item.category_id} не знайдено",
             )
-    codes = [p.code for p in payload]
-    if len(codes) != len(set(codes)):
-        raise HTTPException(status_code=409, detail="Дублікат code у пакеті")
     try:
         return repository.bulk_create_records(
-            [p.model_dump() for p in payload]
+            [i.model_dump() for i in payload.items]
         )
     except sqlite3.IntegrityError as exc:
         raise HTTPException(
-            status_code=409, detail="Дублікат code з базою"
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Пакет містить дублікат або порушує обмеження",
         ) from exc
+
+
+@router.put("/{record_id}", response_model=RecordRead)
+def replace_record(record_id: int, payload: RecordCreate) -> dict:
+    if not repository.category_exists(payload.category_id):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Категорію не знайдено",
+        )
+    try:
+        updated = repository.replace_record(record_id, payload.model_dump())
+    except sqlite3.IntegrityError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Порушено унікальність або обмеження даних",
+        ) from exc
+    if updated is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Запис не знайдено",
+        )
+    return updated
+
+
+@router.delete("/{record_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_record(record_id: int) -> None:
+    if not repository.delete_record(record_id):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Запис не знайдено",
+        )

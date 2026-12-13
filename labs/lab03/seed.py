@@ -7,18 +7,20 @@ from pathlib import Path
 
 from .database import get_connection, initialize_database
 
-logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(message)s")
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 LOG = logging.getLogger(__name__)
 
 SEED_PATH = Path(__file__).resolve().parent / "data" / "seed.json"
 
 
 def load_seed() -> dict:
+    """Прочитати та повернути вміст seed.json."""
     with SEED_PATH.open("r", encoding="utf-8") as fh:
         return json.load(fh)
 
 
 def seed_database() -> None:
+    """Заповнити порожню базу категоріями та записами в одній транзакції."""
     initialize_database()
     data = load_seed()
     categories = data["categories"]
@@ -31,7 +33,8 @@ def seed_database() -> None:
         ).fetchone()["c"]
         if existing > 0:
             LOG.info(
-                "База вже заповнена (%d записів). Нічого не змінено.", existing
+                "База вже заповнена (%d записів). Нічого не змінено.",
+                existing,
             )
             return
 
@@ -41,7 +44,8 @@ def seed_database() -> None:
                 [(c["id"], c["name"]) for c in categories],
             )
             connection.executemany(
-                "INSERT INTO records (code, title, category_id, value, status) "
+                "INSERT INTO records "
+                "(code, title, category_id, value, status) "
                 "VALUES (?, ?, ?, ?, ?)",
                 [
                     (

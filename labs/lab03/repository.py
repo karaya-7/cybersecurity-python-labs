@@ -1,4 +1,4 @@
-"""Параметризовані SQL-запити."""
+"""Параметризовані SQL-запити до SQLite."""
 
 import sqlite3
 
@@ -95,7 +95,8 @@ def create_record(payload: dict) -> dict:
     try:
         with connection:
             cursor = connection.execute(
-                "INSERT INTO records (code, title, category_id, value, status) "
+                "INSERT INTO records "
+                "(code, title, category_id, value, status) "
                 "VALUES (?, ?, ?, ?, ?)",
                 (
                     payload["code"],
@@ -116,8 +117,8 @@ def replace_record(record_id: int, payload: dict) -> dict | None:
     try:
         with connection:
             cursor = connection.execute(
-                "UPDATE records SET code=?, title=?, category_id=?, value=?, status=? "
-                "WHERE id = ?",
+                "UPDATE records SET code=?, title=?, category_id=?, "
+                "value=?, status=? WHERE id = ?",
                 (
                     payload["code"],
                     payload["title"],
@@ -147,16 +148,17 @@ def delete_record(record_id: int) -> bool:
 
 
 def list_records(
-    category_id: int | None,
-    status: str | None,
-    min_value: float | None,
-    q: str | None,
-    limit: int,
-    offset: int,
+    category_id: int | None = None,
+    status: str | None = None,
+    min_value: float | None = None,
+    q: str | None = None,
+    limit: int = 20,
+    offset: int = 0,
 ) -> list[dict]:
     sql = _RECORD_SELECT
     where = []
     params: list = []
+
     if category_id is not None:
         where.append("r.category_id = ?")
         params.append(category_id)
@@ -169,10 +171,12 @@ def list_records(
     if q is not None:
         where.append("instr(r.title, ?) > 0")
         params.append(q)
+
     if where:
         sql += "WHERE " + " AND ".join(where) + " "
     sql += "ORDER BY r.id ASC LIMIT ? OFFSET ?"
     params.extend([limit, offset])
+
     connection = get_connection()
     try:
         rows = connection.execute(sql, params).fetchall()
@@ -183,12 +187,13 @@ def list_records(
 
 def bulk_create_records(payloads: list[dict]) -> list[dict]:
     connection = get_connection()
+    new_ids: list[int] = []
     try:
         with connection:
-            new_ids = []
             for p in payloads:
                 cursor = connection.execute(
-                    "INSERT INTO records (code, title, category_id, value, status) "
+                    "INSERT INTO records "
+                    "(code, title, category_id, value, status) "
                     "VALUES (?, ?, ?, ?, ?)",
                     (
                         p["code"],
