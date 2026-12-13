@@ -1,3 +1,0 @@
-﻿?? _report_lab03/
-origin	https://github.com/karaya-7/cybersecurity-python-labs.git (fetch)
-origin	https://github.com/karaya-7/cybersecurity-python-labs.git (push)

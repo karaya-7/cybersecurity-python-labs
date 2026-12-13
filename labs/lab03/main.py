@@ -44,9 +44,9 @@ def ping() -> dict:
 @app.get("/student", tags=["meta"])
 def student() -> dict:
     return {
-        "student": STUDENT_NAME,
-        "group": GROUP_NAME,
-        "variant": VARIANT_NUMBER,
+        "student_name": STUDENT_NAME,
+        "group_name": GROUP_NAME,
+        "variant_number": VARIANT_NUMBER,
     }
 
 

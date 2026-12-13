@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 
 from .. import repository
 from ..config import DEFAULT_LIMIT, MAX_LIMIT
-from ..schemas import BulkRecordsCreate, RecordCreate, RecordRead, Status
+from ..schemas import RecordCreate, RecordRead, Status
 
 router = APIRouter(prefix="/records", tags=["records"])
 
@@ -64,8 +64,19 @@ def create_record(payload: RecordCreate) -> dict:
     response_model=list[RecordRead],
     status_code=status.HTTP_201_CREATED,
 )
-def bulk_create(payload: BulkRecordsCreate) -> list[dict]:
-    for item in payload.items:
+def bulk_create(payload: list[RecordCreate]) -> list[dict]:
+    if not 1 <= len(payload) <= 100:
+        raise HTTPException(
+            status_code=422,
+            detail="Пакет має містити від 1 до 100 записів",
+        )
+    codes = [item.code for item in payload]
+    if len(codes) != len(set(codes)):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Пакет містить повторювані code",
+        )
+    for item in payload:
         if not repository.category_exists(item.category_id):
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -73,7 +84,7 @@ def bulk_create(payload: BulkRecordsCreate) -> list[dict]:
             )
     try:
         return repository.bulk_create_records(
-            [i.model_dump() for i in payload.items]
+            [i.model_dump() for i in payload]
         )
     except sqlite3.IntegrityError as exc:
         raise HTTPException(

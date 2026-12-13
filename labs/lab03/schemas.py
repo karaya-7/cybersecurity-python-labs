@@ -35,9 +35,3 @@ class RecordCreate(BaseModel):
 class RecordRead(RecordCreate):
     id: int
     category_name: str
-
-
-class BulkRecordsCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    items: list[RecordCreate] = Field(min_length=1, max_length=50)
