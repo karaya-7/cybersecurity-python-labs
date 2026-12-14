@@ -80,7 +80,9 @@ def clean_records(raw: pd.DataFrame) -> CleaningResult:
     for column in ("record_id", "observed_at", "group", "x", "y"):
         table[column] = table[column].fillna("").astype(str).str.strip()
 
-    dates = pd.to_datetime(table["observed_at"], format="%Y-%m-%d", errors="coerce")
+    dates = pd.to_datetime(
+        table["observed_at"], format="%Y-%m-%d", errors="coerce"
+    )
     date_format_ok = table["observed_at"].str.fullmatch(DATE_PATTERN)
     x_values = _to_number(table["x"])
     y_missing = table["y"].isin(MISSING_Y_MARKERS)
@@ -96,7 +98,10 @@ def clean_records(raw: pd.DataFrame) -> CleaningResult:
         (x_values < 0, "від'ємне значення x"),
         (_invalid_number(x_values), "некоректне числове значення x"),
         (~y_missing & (y_values < 0), "від'ємне значення y"),
-        (~y_missing & _invalid_number(y_values), "некоректне числове значення y"),
+        (
+            ~y_missing & _invalid_number(y_values),
+            "некоректне числове значення y",
+        ),
     ]
     reason = pd.Series(
         np.select(
@@ -128,7 +133,9 @@ def clean_records(raw: pd.DataFrame) -> CleaningResult:
     }
     lost = quality["rejected_count"] + quality["duplicate_count"]
     if quality["raw_count"] != lost + quality["clean_count"]:
-        raise AnalysisError("порушено баланс raw = rejected + duplicate + clean")
+        raise AnalysisError(
+            "порушено баланс raw = rejected + duplicate + clean"
+        )
     return CleaningResult(
         clean=clean, rejected=rejected.reset_index(drop=True), quality=quality
     )
@@ -167,7 +174,9 @@ def numpy_summary(clean: pd.DataFrame) -> dict[str, float | None]:
     mean = float(np.mean(values))
     std = float(np.std(values, ddof=0))
     if not (math.isfinite(mean) and math.isfinite(std)):
-        raise AnalysisError("середнє або стандартне відхилення не є скінченним")
+        raise AnalysisError(
+            "середнє або стандартне відхилення не є скінченним"
+        )
     return {"mean_y": mean, "std_y": std}
 
 
@@ -203,7 +212,10 @@ def correlation_report(clean: pd.DataFrame) -> dict[str, Any]:
 
 
 def build_summary(
-    variant: int, threshold: float, quality: dict[str, int], clean: pd.DataFrame
+    variant: int,
+    threshold: float,
+    quality: dict[str, int],
+    clean: pd.DataFrame,
 ) -> dict[str, Any]:
     """Збирає вміст summary.json лише з чисел Python і None."""
     return {

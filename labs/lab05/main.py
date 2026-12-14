@@ -72,7 +72,9 @@ def read_pages(input_dir: Path) -> pd.DataFrame:
         except UnicodeDecodeError as exc:
             raise InputError(f"файл не є коректним UTF-8: {path}") from exc
         except OSError as exc:
-            raise InputError(f"не вдалося прочитати {path} ({exc.strerror})") from exc
+            raise InputError(
+                f"не вдалося прочитати {path} ({exc.strerror})"
+            ) from exc
         records.extend(parse_page(html, name))
     return pd.DataFrame(records, columns=RAW_COLUMNS)
 
@@ -105,7 +107,9 @@ def write_outputs(
         encoding="utf-8",
         date_format="%Y-%m-%d",
     )
-    cleaning.rejected.to_csv(output_dir / "rejected.csv", index=False, encoding="utf-8")
+    cleaning.rejected.to_csv(
+        output_dir / "rejected.csv", index=False, encoding="utf-8"
+    )
     summary_table.to_csv(
         output_dir / "group_summary.csv", index=False, encoding="utf-8"
     )
@@ -130,9 +134,7 @@ def conclusion(summary_table: pd.DataFrame, summary: dict[str, Any]) -> str:
     if overall["status"] == "ok":
         corr = f"Загальна кореляція Пірсона r = {overall['r']:.3f} (повних пар: {overall['pairs']})."
     else:
-        corr = (
-            f"Загальна кореляція: {overall['status']} (повних пар: {overall['pairs']})."
-        )
+        corr = f"Загальна кореляція: {overall['status']} (повних пар: {overall['pairs']})."
     return f"{lead} {corr}"
 
 
@@ -177,7 +179,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         write_outputs(args.output_dir, cleaning, summary_table, summary)
     except (OSError, ValueError) as exc:
-        detail = exc.strerror if isinstance(exc, OSError) and exc.strerror else exc
+        detail = (
+            exc.strerror if isinstance(exc, OSError) and exc.strerror else exc
+        )
         _error(
             f"не вдалося записати результати в {args.output_dir} ({detail}); "
             "результат неповний"

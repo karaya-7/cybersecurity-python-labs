@@ -16,7 +16,13 @@ DATA_DIR = Path(__file__).resolve().parents[1] / "data" / "variant_10"
 
 
 def card(
-    record_id="A-1", date="2026-10-19", group="group-1", x="1", y="10", *, tag="article"
+    record_id="A-1",
+    date="2026-10-19",
+    group="group-1",
+    x="1",
+    y="10",
+    *,
+    tag="article",
 ):
     """HTML однієї картки; None для поля означає, що елемента немає."""
     parts = []
@@ -43,7 +49,9 @@ def raw_table(rows: list[dict[str, object]]) -> pd.DataFrame:
         "x": "1",
         "y": "1",
     }
-    records = [{**base, "card_index": i, **row} for i, row in enumerate(rows, start=1)]
+    records = [
+        {**base, "card_index": i, **row} for i, row in enumerate(rows, start=1)
+    ]
     return pd.DataFrame(records, columns=RAW_COLUMNS)
 
 
@@ -78,7 +86,9 @@ def test_card_inside_container_is_parsed():
 
 def test_element_outside_container_is_skipped():
     outside = '<aside><span class="y">999999</span></aside>' + card("OUT-1")
-    records = parse_page(page(card("IN-1"), card("IN-2"), outside=outside), "p.html")
+    records = parse_page(
+        page(card("IN-1"), card("IN-2"), outside=outside), "p.html"
+    )
     assert [r["record_id"] for r in records] == ["IN-1", "IN-2"]
     assert [r["card_index"] for r in records] == [1, 2]
     assert "999999" not in [r["y"] for r in records]
@@ -128,7 +138,9 @@ def test_decimal_comma_is_converted():
 
 @pytest.mark.parametrize("missing", ["", "—", "  —  "])
 def test_missing_y_row_is_kept(missing):
-    result = analysis.clean_records(raw_table([{"record_id": "A", "y": missing}]))
+    result = analysis.clean_records(
+        raw_table([{"record_id": "A", "y": missing}])
+    )
     assert result.quality["clean_count"] == 1
     assert result.quality["missing_y_count"] == 1
     assert result.quality["rejected_count"] == 0
@@ -136,7 +148,9 @@ def test_missing_y_row_is_kept(missing):
 
 
 def test_zero_is_known_value():
-    result = analysis.clean_records(raw_table([{"record_id": "A", "x": "0", "y": "0"}]))
+    result = analysis.clean_records(
+        raw_table([{"record_id": "A", "x": "0", "y": "0"}])
+    )
     assert result.clean.loc[0, "y"] == 0
     assert result.quality["missing_y_count"] == 0
 
@@ -159,7 +173,10 @@ def test_zero_is_known_value():
             {"record_id": "A", "observed_at": "2026-02-30"},
             "некоректна дата observed_at",
         ),
-        ({"record_id": "A", "observed_at": "2026-1-5"}, "некоректна дата observed_at"),
+        (
+            {"record_id": "A", "observed_at": "2026-1-5"},
+            "некоректна дата observed_at",
+        ),
         (
             {"record_id": "A", "observed_at": "19.10.2026"},
             "некоректна дата observed_at",
@@ -235,7 +252,9 @@ def test_duplicate_keeps_first_valid_appearance():
 
 
 def test_invalid_first_appearance_does_not_hide_valid_one():
-    raw = raw_table([{"record_id": "D", "y": "abc"}, {"record_id": "D", "y": "7"}])
+    raw = raw_table(
+        [{"record_id": "D", "y": "abc"}, {"record_id": "D", "y": "7"}]
+    )
     result = analysis.clean_records(raw)
     assert result.quality["rejected_count"] == 1
     assert result.quality["duplicate_count"] == 0
@@ -274,11 +293,18 @@ def test_control_example_summary_json():
             "clean_count": 3,
             "missing_y_count": 1,
         },
-        "numpy_summary": {"mean_y": pytest.approx(20.0), "std_y": pytest.approx(10.0)},
+        "numpy_summary": {
+            "mean_y": pytest.approx(20.0),
+            "std_y": pytest.approx(10.0),
+        },
         "correlation": {
             "overall": {"pairs": 2, "r": None, "status": "insufficient_data"},
             "by_group": {
-                "group-1": {"pairs": 2, "r": None, "status": "insufficient_data"}
+                "group-1": {
+                    "pairs": 2,
+                    "r": None,
+                    "status": "insufficient_data",
+                }
             },
         },
     }
@@ -290,9 +316,9 @@ def test_control_example_summary_json():
 )
 def test_threshold_boundary(threshold, expected):
     clean = analysis.clean_records(control_table()).clean
-    assert analysis.group_summary(clean, threshold)["above_count"].tolist() == [
-        expected
-    ]
+    assert analysis.group_summary(clean, threshold)[
+        "above_count"
+    ].tolist() == [expected]
 
 
 def test_group_without_known_y():
@@ -300,7 +326,12 @@ def test_group_without_known_y():
         raw_table([{"record_id": "A", "y": ""}, {"record_id": "B", "y": "—"}])
     ).clean
     row = analysis.group_summary(clean, 20).iloc[0]
-    assert (row["rows"], row["known_y"], row["missing_y"], row["above_count"]) == (
+    assert (
+        row["rows"],
+        row["known_y"],
+        row["missing_y"],
+        row["above_count"],
+    ) == (
         2,
         0,
         2,
@@ -309,14 +340,18 @@ def test_group_without_known_y():
     assert pd.isna(row["mean_y"]) and pd.isna(row["median_y"])
     assert analysis.numpy_summary(clean) == {"mean_y": None, "std_y": None}
     assert (
-        analysis.correlation_report(clean)["overall"]["status"] == "insufficient_data"
+        analysis.correlation_report(clean)["overall"]["status"]
+        == "insufficient_data"
     )
 
 
 def test_numpy_std_uses_ddof_0():
     clean = analysis.clean_records(
         raw_table(
-            [{"record_id": str(i), "y": str(v)} for i, v in enumerate([2, 4, 6, 8])]
+            [
+                {"record_id": str(i), "y": str(v)}
+                for i, v in enumerate([2, 4, 6, 8])
+            ]
         )
     ).clean
     assert analysis.numpy_summary(clean) == {
@@ -329,14 +364,18 @@ def test_numpy_std_uses_ddof_0():
 
 
 def test_negative_correlation():
-    result = analysis.pearson(pd.Series([1.0, 2.0, 3.0]), pd.Series([3.0, 2.0, 1.0]))
+    result = analysis.pearson(
+        pd.Series([1.0, 2.0, 3.0]), pd.Series([3.0, 2.0, 1.0])
+    )
     assert result["status"] == "ok"
     assert result["pairs"] == 3
     assert result["r"] == pytest.approx(-1.0)
 
 
 def test_constant_x_gives_constant_input():
-    result = analysis.pearson(pd.Series([100.0] * 4), pd.Series([1.0, 2.0, 3.0, 4.0]))
+    result = analysis.pearson(
+        pd.Series([100.0] * 4), pd.Series([1.0, 2.0, 3.0, 4.0])
+    )
     assert result == {"pairs": 4, "r": None, "status": "constant_input"}
 
 
@@ -369,7 +408,9 @@ def variant_10(monkeypatch):
 
 
 def run(input_dir: Path, output_dir: Path) -> int:
-    return main.main(["--input-dir", str(input_dir), "--output-dir", str(output_dir)])
+    return main.main(
+        ["--input-dir", str(input_dir), "--output-dir", str(output_dir)]
+    )
 
 
 def test_full_run_on_variant_data(tmp_path, variant_10, capsys):
@@ -416,7 +457,9 @@ def test_non_empty_output_dir_is_not_overwritten(tmp_path, variant_10, capsys):
 
 def test_missing_input_file(tmp_path, variant_10, capsys):
     (tmp_path / "in").mkdir()
-    (tmp_path / "in" / "page_1.html").write_text(page(card()), encoding="utf-8")
+    (tmp_path / "in" / "page_1.html").write_text(
+        page(card()), encoding="utf-8"
+    )
     assert run(tmp_path / "in", tmp_path / "out") == 1
     err = capsys.readouterr().err
     assert "page_2.html" in err and "Traceback" not in err
@@ -426,7 +469,9 @@ def test_missing_input_file(tmp_path, variant_10, capsys):
 def test_invalid_utf8(tmp_path, variant_10, capsys):
     src = tmp_path / "in"
     src.mkdir()
-    (src / "page_1.html").write_bytes(page(card(group="група")).encode("cp1251"))
+    (src / "page_1.html").write_bytes(
+        page(card(group="група")).encode("cp1251")
+    )
     (src / "page_2.html").write_text(page(card()), encoding="utf-8")
     assert run(src, tmp_path / "out") == 1
     assert "UTF-8" in capsys.readouterr().err
@@ -435,7 +480,9 @@ def test_invalid_utf8(tmp_path, variant_10, capsys):
 def test_bad_structure(tmp_path, variant_10, capsys):
     src = tmp_path / "in"
     src.mkdir()
-    (src / "page_1.html").write_text("<html><body>нема</body></html>", encoding="utf-8")
+    (src / "page_1.html").write_text(
+        "<html><body>нема</body></html>", encoding="utf-8"
+    )
     (src / "page_2.html").write_text(page(card()), encoding="utf-8")
     assert run(src, tmp_path / "out") == 1
     assert "структура" in capsys.readouterr().err
@@ -446,7 +493,9 @@ def test_no_valid_rows(tmp_path, variant_10, capsys):
     src = tmp_path / "in"
     src.mkdir()
     (src / "page_1.html").write_text(page(card(x="-1")), encoding="utf-8")
-    (src / "page_2.html").write_text(page(card(group="group-9")), encoding="utf-8")
+    (src / "page_2.html").write_text(
+        page(card(group="group-9")), encoding="utf-8"
+    )
     assert run(src, tmp_path / "out") == 1
     assert "придатного" in capsys.readouterr().err
     assert not (tmp_path / "out").exists()
